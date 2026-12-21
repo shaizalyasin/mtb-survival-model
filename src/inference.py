@@ -193,11 +193,16 @@ class RiskModel:
             for index in range(len(self._columns))
             if np.isnan(row[index]) and not self._columns[index].startswith(("mut_", "amp_", "del_"))
         ]
+        # Without a copy-number profile every amplification and deletion is
+        # missing; that is one fact, not hundreds of untested genes.
+        if not patient.cna_available:
+            missing.append("copy-number data")
+        gene_prefixes = ("mut_", "amp_", "del_") if patient.cna_available else ("mut_",)
         untested_genes = int(
             sum(
                 1
                 for index, column in enumerate(self._columns)
-                if column.startswith(("mut_", "amp_", "del_")) and np.isnan(row[index])
+                if column.startswith(gene_prefixes) and np.isnan(row[index])
             )
         )
         if untested_genes:
@@ -291,6 +296,9 @@ def predict_from_payloads(
     clinical_data: list[dict],
     mutations: list[dict],
     discrete_cna: list[dict],
+    coverage: dict | None = None,
 ) -> Prediction:
-    patient = feat.from_api_payloads(clinical_data, mutations, discrete_cna, model.schema)
+    patient = feat.from_api_payloads(
+        clinical_data, mutations, discrete_cna, model.schema, coverage
+    )
     return model.predict(patient)

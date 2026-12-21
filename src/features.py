@@ -76,9 +76,13 @@ class PatientFeatures:
     deleted_genes: frozenset[str] = field(default_factory=frozenset)
     # False when the study has no copy-number profile for this sample. Then no
     # gene was tested for copy number, and every amplification and deletion
-    # feature is missing rather than "none found". The tab does not send this
-    # yet, so serving still defaults to True.
+    # feature is missing rather than "none found".
     cna_available: bool = True
+    # The genes actually tested for mutations and for copy number, when the
+    # portal says so (its gene-panel data). They take precedence over `panel`,
+    # which can only name a panel the schema stores. None: use `panel`.
+    mutation_tested: frozenset[str] | None = None
+    cna_tested: frozenset[str] | None = None
     # Notes about how the input was resolved, surfaced to the UI. These are not
     # features and never reach the model; they record where a served study's
     # attribute means something slightly different from the trained one.
@@ -237,9 +241,18 @@ def build_schema(
 def build_row(patient: PatientFeatures, schema: FeatureSchema) -> np.ndarray:
     """Turn one patient into one row, in exactly `schema.columns` order."""
     sets = panel_sets(schema.panels)
-    tested = sets.get(patient.panel) if patient.panel else None
+    panel_tested = sets.get(patient.panel) if patient.panel else None
+    mutation_tested = (
+        patient.mutation_tested if patient.mutation_tested is not None else panel_tested
+    )
+    cna_tested = patient.cna_tested if patient.cna_tested is not None else panel_tested
 
-    def gene_value(gene: str, observed: frozenset[str], available: bool = True) -> float:
+    def gene_value(
+        gene: str,
+        observed: frozenset[str],
+        tested: frozenset[str] | None,
+        available: bool = True,
+    ) -> float:
         if not available:
             return np.nan
         if gene in observed:
@@ -274,11 +287,15 @@ def build_row(patient: PatientFeatures, schema: FeatureSchema) -> np.ndarray:
         values.append(1.0 if candidate == code else 0.0)
 
     for gene in schema.mutation_genes:
-        values.append(gene_value(gene, patient.mutated_genes))
+        values.append(gene_value(gene, patient.mutated_genes, mutation_tested))
     for gene in schema.amp_genes:
-        values.append(gene_value(gene, patient.amplified_genes, patient.cna_available))
+        values.append(
+            gene_value(gene, patient.amplified_genes, cna_tested, patient.cna_available)
+        )
     for gene in schema.del_genes:
-        values.append(gene_value(gene, patient.deleted_genes, patient.cna_available))
+        values.append(
+            gene_value(gene, patient.deleted_genes, cna_tested, patient.cna_available)
+        )
 
     if schema.include_mets_probe:
         values.append(
@@ -467,16 +484,61 @@ def _pick(clinical: dict[str, str], field_name: str) -> tuple[str | None, str | 
     return None, None
 
 
+class NotScorable(ValueError):
+    """The inputs fall outside what the model can be asked about."""
+
+
+def _coverage(
+    entry: dict | None,
+    every_gene: frozenset[str],
+    schema: FeatureSchema,
+    label: str,
+    caveats: list[str],
+) -> tuple[frozenset[str] | None, bool]:
+    """Genes tested, and whether the data exists, for one molecular profile.
+
+    `entry` is what the tab read from the portal's gene-panel data for this
+    sample: {"profiled": bool, "genePanelId": str, "genes": [symbols]}. None
+    means the caller did not say, and the GENE_PANEL attribute decides, as
+    before coverage existed. Returned genes of None mean the same.
+    """
+    if entry is None:
+        return None, True
+    if not entry.get("profiled", True):
+        return None, False
+    genes = entry.get("genes")
+    if genes is not None:
+        return frozenset(str(gene) for gene in genes), True
+    panel_id = entry.get("genePanelId")
+    if not panel_id:
+        # Profiled without a panel: whole exome or genome, every gene tested.
+        return every_gene, True
+    if panel_id in schema.panels:
+        return frozenset(schema.panels[panel_id]), True
+    caveats.append(
+        f"the genes on {label} panel {panel_id!r} could not be read, so no gene "
+        f"could be marked untested; absent genes are treated as negative"
+    )
+    return None, True
+
+
 def from_api_payloads(
     clinical_data: list[dict],
     mutations: list[dict],
     discrete_cna: list[dict],
     schema: FeatureSchema,
+    coverage: dict | None = None,
 ) -> PatientFeatures:
     """Normalise the three cBioPortal responses for one sample.
 
     `clinical_data` is the concatenation of the sample-level and patient-level
     clinical-data responses; both have clinicalAttributeId / value pairs.
+
+    `coverage` says, per profile ("mutations", "discrete_cna"), whether the
+    sample was profiled and which genes were tested (see `_coverage`). Without
+    it, the GENE_PANEL attribute decides which genes count as untested, and
+    copy-number data is assumed to exist. Raises NotScorable for a sample with
+    no mutation data, which the model was never trained to score.
     """
     clinical = {
         str(item.get("clinicalAttributeId")): str(item.get("value"))
@@ -491,15 +553,40 @@ def from_api_payloads(
     )
 
     caveats: list[str] = []
+    coverage = coverage or {}
 
-    panel, _ = _pick(clinical, "panel")
-    if panel not in schema.panels:
-        if panel:
-            caveats.append(
-                f"gene panel {panel!r} is not one the model knows, so no gene "
-                f"could be marked untested; absent genes are treated as negative"
-            )
-        panel = None
+    mutation_tested, mutations_available = _coverage(
+        coverage.get("mutations"),
+        frozenset(schema.mutation_genes),
+        schema,
+        "the mutation",
+        caveats,
+    )
+    if not mutations_available:
+        raise NotScorable(
+            "this sample has no mutation data in the portal, and the model was "
+            "never trained to score a patient without it"
+        )
+    cna_tested, cna_available = _coverage(
+        coverage.get("discrete_cna"),
+        frozenset(schema.amp_genes) | frozenset(schema.del_genes),
+        schema,
+        "the copy-number",
+        caveats,
+    )
+
+    # The portal's own panel id names the panel when it is known; the attribute
+    # is the fallback. Only a panel the schema stores can decide tested genes.
+    panel = (coverage.get("mutations") or {}).get("genePanelId")
+    if not panel:
+        panel, _ = _pick(clinical, "panel")
+        if panel not in schema.panels:
+            if panel and mutation_tested is None:
+                caveats.append(
+                    f"gene panel {panel!r} is not one the model knows, so no gene "
+                    f"could be marked untested; absent genes are treated as negative"
+                )
+            panel = None
 
     def gene_symbol(item: dict) -> str | None:
         gene = item.get("hugoGeneSymbol")
@@ -554,6 +641,9 @@ def from_api_payloads(
         mutated_genes=frozenset(mutated),
         amplified_genes=frozenset(amplified),
         deleted_genes=frozenset(deleted),
+        cna_available=cna_available,
+        mutation_tested=mutation_tested,
+        cna_tested=cna_tested,
         caveats=tuple(caveats),
     )
 

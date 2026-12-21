@@ -19,6 +19,8 @@ Attribute aliases such as GENDER and CURRENT_AGE_DEID, and their caveats, apply
 exactly as in the portal. The one input the portal derives at import rather than
 reading from a file, FRACTION_GENOME_ALTERED, is recomputed from the segment
 file; the script checks that calculation against MSK-MET's own FGA column.
+Coverage is sent as the tab sends it: the sample's panel, and copy-number data
+as missing for a sample the study has no copy-number profile for.
 
 Gene symbols are resolved through the portal's gene table first (see genes.py),
 because the portal serves KMT2D where the study file says MLL2.
@@ -149,6 +151,23 @@ def cna_payloads(cna: pd.DataFrame) -> tuple[dict[str, list[dict]], set[str]]:
         for sample in amplified
     }
     return payloads, set(amplified)
+
+
+def coverage_payload(panel_id, cna_profiled: bool) -> dict | None:
+    """What the tab sends from the portal's gene-panel data, for one sample.
+
+    The portal lists the panel's genes; for the MSK panels the schema stores the
+    same lists, so naming the panel is equivalent. With no panel recorded the
+    coverage is left unstated rather than read as whole exome.
+    """
+    if not isinstance(panel_id, str) or not panel_id:
+        return None
+    return {
+        "mutations": {"profiled": True, "genePanelId": panel_id},
+        "discrete_cna": (
+            {"profiled": True, "genePanelId": panel_id} if cna_profiled else {"profiled": False}
+        ),
+    }
 
 
 # --------------------------------------------------------------------------
@@ -393,7 +412,11 @@ def main() -> int:
         )
         rows.append(
             feat.from_api_payloads(
-                clinical, mutations.get(sample_id, []), cna.get(sample_id, []), model.schema
+                clinical,
+                mutations.get(sample_id, []),
+                cna.get(sample_id, []),
+                model.schema,
+                coverage_payload(record.get("GENE_PANEL"), sample_id in profiled),
             )
         )
         ids.append(patient_id)

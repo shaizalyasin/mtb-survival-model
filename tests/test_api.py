@@ -65,6 +65,37 @@ def test_absent_msi_is_reported_as_missing_not_imputed():
     assert "msi_score" in body["missing_features"]
 
 
+def test_missing_copy_number_data_is_reported_as_one_gap():
+    body = client.post(
+        "/predict",
+        json={
+            "clinical_data": CLINICAL,
+            "mutations": MUTATIONS,
+            "discrete_cna": [],
+            "coverage": {
+                "mutations": {"profiled": True, "genePanelId": "IMPACT468"},
+                "discrete_cna": {"profiled": False},
+            },
+        },
+    ).json()
+    assert "copy-number data" in body["missing_features"]
+    assert not any("not on panel" in item for item in body["missing_features"])
+
+
+def test_a_sample_without_mutation_data_is_refused_with_a_reason():
+    response = client.post(
+        "/predict",
+        json={
+            "clinical_data": CLINICAL,
+            "mutations": [],
+            "discrete_cna": [],
+            "coverage": {"mutations": {"profiled": False}},
+        },
+    )
+    assert response.status_code == 422
+    assert "no mutation data" in response.json()["detail"]
+
+
 def test_predict_without_clinical_data_is_rejected():
     response = client.post(
         "/predict", json={"clinical_data": [], "mutations": [], "discrete_cna": []}

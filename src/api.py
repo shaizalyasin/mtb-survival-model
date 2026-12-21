@@ -22,6 +22,7 @@ from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
+from features import NotScorable
 from inference import MODEL_VERSION, RiskModel, predict_from_payloads
 
 ARTIFACTS = Path(os.environ.get("MTB_ARTIFACTS", "artifacts"))
@@ -76,16 +77,37 @@ if CORS_ORIGINS:
     )
 
 
+class ProfileCoverage(BaseModel):
+    """What the portal's gene-panel data says about one profile for the sample.
+
+    `profiled` false: the sample has no data in this profile, or the study has
+    no such profile. `genes`: the genes the sample's panel tested. Profiled
+    with neither a panel id nor genes: whole exome or genome, every gene tested.
+    """
+
+    profiled: bool = True
+    genePanelId: str | None = None
+    genes: list[str] | None = None
+
+
+class Coverage(BaseModel):
+    mutations: ProfileCoverage | None = None
+    discrete_cna: ProfileCoverage | None = None
+
+
 class PredictRequest(BaseModel):
-    """The three cBioPortal payloads for one sample.
+    """The three cBioPortal payloads for one sample, and what they cover.
 
     `clinical_data` is the sample-level and patient-level clinical-data
     responses concatenated; both carry clinicalAttributeId / value pairs.
+    `coverage` is optional: without it, the GENE_PANEL attribute decides which
+    genes were untested and copy-number data is assumed to exist.
     """
 
     clinical_data: list[dict] = Field(default_factory=list)
     mutations: list[dict] = Field(default_factory=list)
     discrete_cna: list[dict] = Field(default_factory=list)
+    coverage: Coverage | None = None
 
 
 DISCLAIMER = (
@@ -127,9 +149,19 @@ def predict(request: PredictRequest) -> dict:
             detail="clinical_data is required; without it there is no cancer type "
             "to build a reference cohort from",
         )
-    prediction = predict_from_payloads(
-        model(), request.clinical_data, request.mutations, request.discrete_cna
+    coverage = (
+        request.coverage.model_dump(exclude_none=True) if request.coverage else None
     )
+    try:
+        prediction = predict_from_payloads(
+            model(),
+            request.clinical_data,
+            request.mutations,
+            request.discrete_cna,
+            coverage,
+        )
+    except NotScorable as reason:
+        raise HTTPException(status_code=422, detail=str(reason)) from None
     return {**prediction.to_dict(), "disclaimer": DISCLAIMER}
 
 

@@ -181,7 +181,7 @@ accept them.
 
 | endpoint | |
 | --- | --- |
-| `POST /predict` | the three payloads for one sample, returns score, percentile, attributions |
+| `POST /predict` | the three payloads for one sample, plus optional `coverage` (which genes each profile tested, or that it was not profiled); returns score, percentile, attributions, or 422 with a reason if the sample has no mutation data |
 | `GET /reference-km/{oncotree_code}` | out-of-fold KM curves by tertile, for the tab to draw |
 | `GET /cancer-types` | codes with a reference cohort large enough to quote against |
 | `GET /model-card` | training provenance and the disclaimer |
