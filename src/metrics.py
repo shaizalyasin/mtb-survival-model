@@ -16,6 +16,7 @@ from sksurv.metrics import (
     cumulative_dynamic_auc,
     integrated_brier_score,
 )
+from sksurv.nonparametric import kaplan_meier_estimator
 
 # Follow-up in MSK-MET tops out around 81 months and thins out well before
 # that, so a horizon past this is estimated from very few patients.
@@ -33,6 +34,34 @@ def structured(months: np.ndarray, event: np.ndarray) -> np.ndarray:
 
 def c_index(months: np.ndarray, event: np.ndarray, scores: np.ndarray) -> float:
     return float(concordance_index_censored(event.astype(bool), months, scores)[0])
+
+
+def c_index_interval(
+    months: np.ndarray,
+    event: np.ndarray,
+    scores: np.ndarray,
+    resamples: int = 200,
+    seed: int = 20261111,
+) -> tuple[float, float]:
+    """95% bootstrap interval for the C-index, resampling patients."""
+    rng = np.random.default_rng(seed)
+    values = []
+    for _ in range(resamples):
+        pick = rng.integers(0, len(months), len(months))
+        if event[pick].sum() == 0:
+            continue
+        values.append(c_index(months[pick], event[pick], scores[pick]))
+    low, high = np.percentile(values, [2.5, 97.5])
+    return round(float(low), 4), round(float(high), 4)
+
+
+def km_survival_at(months: np.ndarray, event: np.ndarray, horizon: float) -> float | None:
+    """Kaplan-Meier survival at `horizon`, or None past the last follow-up."""
+    if len(months) == 0 or months.max() < horizon:
+        return None
+    times, survival = kaplan_meier_estimator(event.astype(bool), months)
+    reached = times <= horizon
+    return float(survival[reached][-1]) if reached.any() else 1.0
 
 
 def c_index_per_cancer_type(

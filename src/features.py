@@ -28,7 +28,8 @@ import pandas as pd
 from load import PATIENT_COLS, SAMPLE_COLS, SILENT_CLASSES, parse_age
 from panels import panel_sets
 
-SCHEMA_VERSION = "1.0.0"
+# 1.1.0: gene symbols resolved to the portal's current names (see genes.py).
+SCHEMA_VERSION = "1.1.0"
 
 OTHER_CODE = "OTHER"
 
@@ -61,6 +62,11 @@ class PatientFeatures:
     mutated_genes: frozenset[str] = field(default_factory=frozenset)
     amplified_genes: frozenset[str] = field(default_factory=frozenset)
     deleted_genes: frozenset[str] = field(default_factory=frozenset)
+    # False when the study has no copy-number profile for this sample. Then no
+    # gene was tested for copy number, and every amplification and deletion
+    # feature is missing rather than "none found". The tab does not send this
+    # yet, so serving still defaults to True.
+    cna_available: bool = True
     # Notes about how the input was resolved, surfaced to the UI. These are not
     # features and never reach the model; they record where a served study's
     # attribute means something slightly different from the trained one.
@@ -199,7 +205,9 @@ def build_row(patient: PatientFeatures, schema: FeatureSchema) -> np.ndarray:
     sets = panel_sets(schema.panels)
     tested = sets.get(patient.panel) if patient.panel else None
 
-    def gene_value(gene: str, observed: frozenset[str]) -> float:
+    def gene_value(gene: str, observed: frozenset[str], available: bool = True) -> float:
+        if not available:
+            return np.nan
         if gene in observed:
             return 1.0
         # Not observed. Distinguish "tested and negative" from "never tested".
@@ -231,9 +239,9 @@ def build_row(patient: PatientFeatures, schema: FeatureSchema) -> np.ndarray:
     for gene in schema.mutation_genes:
         values.append(gene_value(gene, patient.mutated_genes))
     for gene in schema.amp_genes:
-        values.append(gene_value(gene, patient.amplified_genes))
+        values.append(gene_value(gene, patient.amplified_genes, patient.cna_available))
     for gene in schema.del_genes:
-        values.append(gene_value(gene, patient.deleted_genes))
+        values.append(gene_value(gene, patient.deleted_genes, patient.cna_available))
 
     if schema.include_mets_probe:
         values.append(

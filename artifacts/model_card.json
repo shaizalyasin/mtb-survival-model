@@ -1,10 +1,10 @@
 {
-  "model_version": "1.0.0",
-  "schema_version": "1.0.0",
+  "model_version": "1.1.0",
+  "schema_version": "1.1.0",
   "trained_on": "msk_met_2021",
   "data_licence": "ODC-ODbL-1.0",
   "seed": 20261111,
-  "boosting_rounds": 277,
+  "boosting_rounds": 299,
   "params": {
     "objective": "survival:cox",
     "eval_metric": "cox-nloglik",
@@ -18,11 +18,27 @@
   },
   "n_train": 19648,
   "n_test": 4913,
-  "n_features": 752,
-  "c_index_train": 0.7336264366473692,
-  "c_index_test": 0.7126456863925684,
-  "c_index_out_of_fold": 0.7039797918951712,
+  "n_features": 739,
+  "c_index_train": 0.7375343495801654,
+  "c_index_test": 0.7081544535068457,
+  "c_index_out_of_fold": 0.7007097850239399,
   "os_anchor": "date of sequencing",
+  "gene_symbols": "resolved to cBioPortal's current symbols, see genes.py",
+  "training_masking": {
+    "rate": 0.2,
+    "groups": [
+      "age",
+      "sex",
+      "sample_type",
+      "tmb",
+      "msi_score",
+      "fga",
+      "copy_number",
+      "small_panel"
+    ],
+    "small_panel": "IMPACT341",
+    "copies_per_patient": 1
+  },
   "excluded_by_design": [
     "MET_COUNT",
     "MET_SITE_COUNT",

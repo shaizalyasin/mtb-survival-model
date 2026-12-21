@@ -22,16 +22,21 @@ fetched live from a portal, render the figure.
 
 | | |
 | --- | --- |
+| Model | 1.1.0 |
 | Cohort | `msk_met_2021`, 24,561 patients after exclusions |
-| Features | 752 (8 clinical, 54 cancer type, 442 mutation, 174 amplification, 74 deletion) |
-| Test C-index | **0.7126** |
-| Out-of-fold C-index | 0.7040 |
-| Time-dependent AUC, 12 / 24 / 60 months | 0.742 / 0.752 / 0.687 |
-| Integrated Brier score | 0.1985 (0.25 = always predicting 50%) |
+| Features | 739 (8 clinical, 54 cancer type, 440 mutation, 168 amplification, 69 deletion) |
+| Test C-index | **0.7082** |
+| Out-of-fold C-index | 0.7007 |
+| Time-dependent AUC, 12 / 24 / 60 months | 0.737 / 0.748 / 0.706 |
+| Integrated Brier score | 0.188 (0.25 = always predicting 50%) |
+| Unseen MSK-CHORD patients, C-index | 0.7184 (n = 11,935) |
 
-Full numbers, per-cancer-type breakdown and limitations are in
-[`report.md`](report.md). Still to do: hyperparameter tuning, then the portal
-tab.
+1.1.0 changes three things from 1.0.0: gene symbols are resolved to the
+portal's current names, training hides inputs at random so that "missing" stops
+meaning "older panel", and the saved model is cut to the trees that were
+evaluated. It gives up 0.004 of test C-index for much smaller swings when an
+input is missing. Full numbers, per-cancer-type breakdown and limitations are
+in [`report.md`](report.md).
 
 ## The number to compare against, and why ours is lower
 
@@ -50,13 +55,13 @@ That 0.76 is not our target, for two reasons that are both deliberate:
    predicts nothing you did not already know.
 
 So the gap between 0.71 and 0.76 is the point, not a shortfall. The ablation
-measures it:
+measures it. It was run on model 1.0.0 and not repeated:
 
 | arm | features | C-index |
 | --- | ---: | ---: |
 | Clinical only (age, sex, cancer type, sample type) | 57 | 0.6733 |
 | Genomic only (mutations, CNA, TMB, MSI, FGA) | 695 | 0.6755 |
-| **Full model (served)** | **752** | **0.7126** |
+| **Full model (served as 1.0.0)** | **752** | **0.7126** |
 | Full + metastasis count (never served) | 753 | 0.7379 |
 
 Three things come out of that:
@@ -75,7 +80,7 @@ Three things come out of that:
 Arm 4 is not a model anyone should deploy. It is a measurement, and the schema
 flag that enables it is never set on a served model.
 
-Within a single cancer type the picture is more sober: 0.57 for high-grade
+Within a single cancer type the picture is more sober: 0.56 for high-grade
 serous ovarian up to 0.77 for prostate. See [`report.md`](report.md).
 
 ## What the model is allowed to know
@@ -88,14 +93,23 @@ Explicitly excluded, with the reason recorded in [`src/load.py`](src/load.py):
 `MET_COUNT`, `MET_SITE_COUNT`, `IS_DIST_MET_MAPPED`, `METASTATIC_SITE`,
 `AGE_AT_EVIDENCE_OF_METS`, the 21 `DMETS_DX_*` site flags, and treatment.
 
-## Two things found in the data that change the result
+## Three things found in the data that change the result
 
 **Off-panel genes are untested, not wild type.** MSK-MET mixes three IMPACT
 panel versions, and 32% of patients were sequenced on a panel smaller than the
 largest. Coding a gene that was never on a patient's panel as "no mutation
 found" asserts a negative result nobody measured. Those cells are NaN instead,
-which is 9.35% of all gene cells. Panel definitions are not in the study
+which is 4.3% of all gene cells. Panel definitions are not in the study
 tarball and are fetched from the cBioPortal API, then cached.
+
+**Gene symbols in the study files are partly out of date.** The files record
+some genes under old names (MLL2 for KMT2D, WHSC1 for NSD2, the HIST1H3
+histone genes) and mix old and new names for the same gene. The portal's API
+returns only current names, and the panel definitions use them too. Model 1.0.0
+had 38 gene columns under old names that matched no panel, so they were empty
+for every patient and mutations recorded under those names were ignored.
+[`src/genes.py`](src/genes.py) now resolves every symbol through the portal's
+gene table before training, so training sees the names serving sees.
 
 The shipped schema carries **five** panels rather than those three. Training
 only ever saw the three in MSK-MET, but a served study can use others, and
@@ -119,13 +133,15 @@ silently.
 ```bash
 make setup      # virtualenv and pinned dependencies
 make train      # downloads 34 MB, trains, writes artifacts/, a few minutes
-make test       # 14 tests
-make demo       # scores a live patient from a study the model never saw
+make test       # 37 tests
+make demo       # scores a live MSK-CHORD patient, warning if they were in training
 make serve      # http://localhost:8000
+make validate-external  # the model on MSK-CHORD patients not in MSK-MET
+make stress-test        # what each missing input costs, on the test split
 ```
 
-The artefacts are committed (under 1 MB), so a clone can serve without
-retraining. `make artifact-size` fails the build if that stops being true.
+The artefacts are committed (about 1 MB), so a clone can serve without
+retraining. `make artifact-size` fails the build above 50 MB.
 
 ```bash
 docker build -t mtb-survival-model .
@@ -169,12 +185,17 @@ The percentile is the primary output. A raw Cox score means nothing on its own.
   Transferring to another site's assay is not free: the overlapping gene set
   has to be checked and genes outside it set to missing, not zero. The
   machinery for that exists but has only been exercised on IMPACT panels.
+  Training with inputs hidden at random removed most of the bias from missing
+  data, but not all of it: a patient whose genes are cut to the smallest panel
+  still looks 13 percentile points riskier on average (see
+  [`report.md`](report.md)). On 11,935 MSK-CHORD patients not in MSK-MET, same
+  hospital, the C-index is 0.718.
 - **No treatment data.** This predicts prognosis under whatever care the MSK
   cohort received. It is not a treatment-effect model and must not be read as
   one.
 - **Cancer type dominance.** A pan-cancer survival model largely learns the
-  diagnosis. How much the genomics adds on top is exactly what the ablation
-  measures, and that number is not in yet.
+  diagnosis. The ablation measures what the genomics adds on top: 0.039 of
+  C-index (model 1.0.0).
 - **Not prospectively validated.** Research use only, not for clinical
   decision-making. A model whose output informs treatment decisions is likely
   to fall under MDR, which is a question to settle before this is used for
@@ -186,12 +207,16 @@ The percentile is the primary output. A raw Cox score means nothing on its own.
 src/download.py    fetch and extract the datahub tarball
 src/load.py        parse flat files, verify column names, check the OS anchor
 src/panels.py      gene panel membership, so untested genes are not wild type
+src/genes.py       resolve old gene symbols to the portal's current ones
 src/features.py    the one feature builder, used by training AND serving
+src/masking.py     hide inputs at random during training
 src/train.py       train, out-of-fold reference cohort, Breslow baseline
 src/inference.py   single patient: score, percentile, attributions, KM
 src/evaluate.py    figures and metrics
 src/api.py         FastAPI
 src/demo_patient.py  score a live patient end to end
+src/validate_external.py  validation step 1: unseen MSK-CHORD patients
+src/stress_test.py   validation step 2: the cost of each missing input
 artifacts/         model, schema, reference cohort (committed)
 ```
 

@@ -30,7 +30,7 @@ from sksurv.nonparametric import kaplan_meier_estimator
 import features as feat
 from features import FeatureSchema, PatientFeatures
 
-MODEL_VERSION = "1.0.0"
+MODEL_VERSION = "1.1.0"
 
 # Below this, a cancer-type-specific reference distribution is too small to
 # quote a percentile against, so we fall back to pan-cancer and say so.
@@ -124,20 +124,46 @@ class RiskModel:
                 return subset, oncotree_code
         return self.reference, PAN_CANCER
 
+    @lru_cache(maxsize=256)
+    def _sorted_reference(self, oncotree_code: str | None) -> tuple[np.ndarray, str, float, float]:
+        subset, reference_code = self._reference_slice(oncotree_code)
+        scores = np.sort(subset["risk_score"].to_numpy())
+        lower, upper = np.quantile(scores, [1 / 3, 2 / 3])
+        return scores, reference_code, float(lower), float(upper)
+
+    def position(self, score: float, oncotree_code: str | None) -> tuple[int, str, str, int]:
+        """Percentile, risk third, reference cohort and its size for one score.
+
+        The single place this is computed, so the tab and the evaluation
+        scripts cannot drift apart. The percentile is the share of reference
+        scores strictly below this one.
+        """
+        scores, reference_code, lower, upper = self._sorted_reference(oncotree_code)
+        below = np.searchsorted(scores, score, side="left")
+        percentile = int(round(float(below / len(scores) * 100)))
+        tertile = "low" if score < lower else "high" if score >= upper else "intermediate"
+        return percentile, tertile, reference_code, len(scores)
+
+    def score_frame(self, frame: pd.DataFrame) -> np.ndarray:
+        """Log-hazard scores for rows already built in schema order."""
+        matrix = xgb.DMatrix(frame[self._columns], missing=np.nan)
+        return self.booster.predict(matrix, output_margin=True)
+
+    def risk_scores(self, patients: list[PatientFeatures]) -> np.ndarray:
+        """The score `predict` returns, for many patients at once."""
+        return self.score_frame(feat.build_matrix(patients, self.schema))
+
     def predict(self, patient: PatientFeatures) -> Prediction:
         row = feat.build_row(patient, self.schema)
         frame = pd.DataFrame([row], columns=self._columns)
         matrix = xgb.DMatrix(frame, missing=np.nan)
 
-        score = float(self.booster.predict(matrix, output_margin=True)[0])
+        score = float(self.score_frame(frame)[0])
         contributions = self.booster.predict(matrix, pred_contribs=True)[0]
 
-        subset, reference_code = self._reference_slice(patient.oncotree_code)
-        scores = subset["risk_score"].to_numpy()
-        percentile = int(round(float((scores < score).mean() * 100)))
-
-        lower, upper = np.quantile(scores, [1 / 3, 2 / 3])
-        tertile = "low" if score < lower else "high" if score >= upper else "intermediate"
+        percentile, tertile, reference_code, reference_n = self.position(
+            score, patient.oncotree_code
+        )
 
         # pred_contribs appends the bias term, which is not a feature.
         feature_contributions = contributions[: len(self._columns)]
@@ -176,7 +202,7 @@ class RiskModel:
             percentile_within_cancer_type=percentile,
             reference_cohort={
                 "oncotree_code": reference_code,
-                "n": int(len(subset)),
+                "n": int(reference_n),
                 "is_pan_cancer_fallback": reference_code == PAN_CANCER,
             },
             attributions=attributions,

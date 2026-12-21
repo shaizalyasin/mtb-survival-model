@@ -4,9 +4,11 @@ This is the end-to-end check the spec asks for before anything is tuned: the
 serving path runs against payloads in the shape the portal actually returns,
 not against a row lifted out of the training frame.
 
-It deliberately targets a study the model was NOT trained on (msk_chord_2024),
-same MSK-IMPACT panel family but unseen patients, so the demo never shows a
-patient the model has already memorised.
+It targets msk_chord_2024, a study the model was not trained on, from the same
+MSK-IMPACT panel family. A different study is not the same as different
+patients, though: 10,325 of its 24,950 patients were in our training split. The
+default patient (the study's first, P-0000012) is not, and the demo warns when
+the patient it scores is, because that score is in-sample.
 """
 
 from __future__ import annotations
@@ -125,6 +127,11 @@ def main() -> int:
         print(f"  saved payloads to {args.save}")
 
     model = RiskModel(args.artifacts)
+    if payloads["patient_id"] in set(model.reference["patient_id"]):
+        print(
+            f"\nWARNING: {payloads['patient_id']} was in the training split, so this "
+            "score is in-sample and says nothing about unseen patients."
+        )
 
     patient = feat.from_api_payloads(
         payloads["clinical"], payloads["mutations"], payloads["cna"], model.schema

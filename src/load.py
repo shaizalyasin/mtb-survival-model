@@ -16,11 +16,13 @@ any assertion fails.
 from __future__ import annotations
 
 import sys
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
+
+import genes
 
 # --------------------------------------------------------------------------
 # Column names, verified against msk_met_2021 as published on 2026-11-11.
@@ -135,6 +137,7 @@ class Cohort:
     cna: pd.DataFrame
     panel_matrix: pd.DataFrame
     dropped_duplicate_samples: int
+    symbol_changes: dict = field(default_factory=dict)
 
 
 def one_sample_per_patient(samples: pd.DataFrame, patients: pd.DataFrame) -> tuple[pd.DataFrame, int]:
@@ -165,7 +168,7 @@ def one_sample_per_patient(samples: pd.DataFrame, patients: pd.DataFrame) -> tup
     return kept, before - len(kept)
 
 
-def load(study_dir: Path) -> Cohort:
+def load(study_dir: Path, resolve_symbols: bool = True) -> Cohort:
     patients = read_cbio_tsv(study_dir / "data_clinical_patient.txt")
     samples = read_cbio_tsv(study_dir / "data_clinical_sample.txt")
     mutations = read_cbio_tsv(study_dir / "data_mutations.txt")
@@ -174,6 +177,20 @@ def load(study_dir: Path) -> Cohort:
 
     _require(patients, PATIENT_COLS, "data_clinical_patient.txt")
     _require(samples, SAMPLE_COLS, "data_clinical_sample.txt")
+
+    # Gene symbols as the portal serves them, not as the file spells them.
+    # See genes.py: the files mix outdated and current names for one gene.
+    symbol_changes: dict = {}
+    if resolve_symbols:
+        mapping = genes.load_symbol_map(
+            set(mutations["Hugo_Symbol"].dropna()) | set(cna["Hugo_Symbol"].dropna())
+        )
+        symbol_changes = {
+            "mutation_records": genes.summary(mutations["Hugo_Symbol"], mapping),
+            "cna_rows": genes.summary(cna["Hugo_Symbol"], mapping),
+        }
+        mutations = genes.resolve_mutations(mutations, mapping)
+        cna = genes.resolve_cna(cna, mapping)
 
     kept, dropped = one_sample_per_patient(samples, patients)
 
@@ -184,6 +201,7 @@ def load(study_dir: Path) -> Cohort:
         cna=cna,
         panel_matrix=panel_matrix,
         dropped_duplicate_samples=dropped,
+        symbol_changes=symbol_changes,
     )
 
 
@@ -228,6 +246,11 @@ def report(study_dir: Path) -> int:
     print(f"duplicate samples    : {cohort.dropped_duplicate_samples:,} dropped")
     print(f"mutation rows        : {len(cohort.mutations):,}")
     print(f"cna genes x samples  : {cohort.cna.shape[0]:,} x {cohort.cna.shape[1] - 1:,}")
+    for name, counts in cohort.symbol_changes.items():
+        print(
+            f"{name:21s}: {counts['renamed']:,} renamed to the portal's symbol, "
+            f"{counts['dropped']:,} dropped as unresolvable"
+        )
 
     print("\n--- survival label ---")
     deceased = parse_os_status(patients[PATIENT_COLS["os_status"]])

@@ -32,10 +32,14 @@ from sklearn.model_selection import StratifiedKFold, train_test_split
 from sksurv.metrics import concordance_index_censored
 
 import features as feat
+import masking as masking_module
 import panels as panel_module
 from load import load
+from masking import Masking
 
-MODEL_VERSION = "1.0.0"
+# 1.1.0: gene symbols as the portal serves them, training with randomly hidden
+# inputs (masking.py), and the saved model cut at its best round.
+MODEL_VERSION = "1.1.0"
 
 # The first three are the only panels present in MSK-MET, so they are the only
 # ones that shape training. The last two are carried in the schema purely for
@@ -78,9 +82,12 @@ def cox_label(months: np.ndarray, event: np.ndarray) -> np.ndarray:
     return signed
 
 
-def prepare(
-    study_dir: Path, seed: int, test_size: float, include_mets_probe: bool = False
-):
+def split_rows(study_dir: Path, seed: int, test_size: float):
+    """Load, drop unusable labels and split, returning patients rather than rows.
+
+    Kept separate from `prepare` so the stress test can change a test patient's
+    inputs before the row is built, on exactly the split training used.
+    """
     started = time.time()
     cohort = load(study_dir)
     gene_panels = panel_module.load_panels(PANEL_NAMES)
@@ -120,6 +127,13 @@ def prepare(
 
     train_rows = [row for row in rows if row.patient_id in train_ids]
     test_rows = [row for row in rows if row.patient_id in test_ids]
+    return gene_panels, train_rows, test_rows, labels
+
+
+def prepare(
+    study_dir: Path, seed: int, test_size: float, include_mets_probe: bool = False
+):
+    gene_panels, train_rows, test_rows, labels = split_rows(study_dir, seed, test_size)
 
     schema = feat.build_schema(
         train_rows, gene_panels, include_mets_probe=include_mets_probe
@@ -145,8 +159,22 @@ def prepare(
 # --------------------------------------------------------------------------
 
 
-def fit(x: pd.DataFrame, y: pd.DataFrame, params: dict, seed: int, rounds: int | None = None):
-    """Fit on x/y, holding back a slice for early stopping if rounds is None."""
+def fit(
+    x: pd.DataFrame,
+    y: pd.DataFrame,
+    params: dict,
+    seed: int,
+    rounds: int | None = None,
+    masking: Masking | None = None,
+):
+    """Fit on x/y, holding back patients for early stopping if rounds is None.
+
+    With `masking`, every patient also gets a copy with inputs hidden. Both rows
+    carry the patient id as their index, and the early-stopping split is made
+    on ids, so a patient's copy never validates its own original.
+    """
+    if masking is not None:
+        x, y = masking.augment(x, y, seed)
     label = cox_label(y["os_months"].to_numpy(), y["event"].to_numpy())
 
     if rounds is not None:
@@ -154,11 +182,14 @@ def fit(x: pd.DataFrame, y: pd.DataFrame, params: dict, seed: int, rounds: int |
         booster = xgb.train({**params, "seed": seed}, matrix, num_boost_round=rounds)
         return booster, rounds
 
-    inner_train, inner_valid = train_test_split(
-        np.arange(len(x)), test_size=0.15, random_state=seed, stratify=y["event"].to_numpy()
+    ids = y.index.unique()
+    events = y["event"].groupby(level=0).first().reindex(ids).to_numpy()
+    inner_ids, _ = train_test_split(
+        ids.to_numpy(), test_size=0.15, random_state=seed, stratify=events
     )
-    d_train = xgb.DMatrix(x.iloc[inner_train], label=label[inner_train], missing=np.nan)
-    d_valid = xgb.DMatrix(x.iloc[inner_valid], label=label[inner_valid], missing=np.nan)
+    inner = y.index.isin(set(inner_ids))
+    d_train = xgb.DMatrix(x[inner], label=label[inner], missing=np.nan)
+    d_valid = xgb.DMatrix(x[~inner], label=label[~inner], missing=np.nan)
     booster = xgb.train(
         {**params, "seed": seed},
         d_train,
@@ -167,7 +198,11 @@ def fit(x: pd.DataFrame, y: pd.DataFrame, params: dict, seed: int, rounds: int |
         early_stopping_rounds=EARLY_STOPPING,
         verbose_eval=False,
     )
-    return booster, booster.best_iteration + 1
+    best = booster.best_iteration + 1
+    # Keep only the rounds early stopping chose. Without the cut, the booster
+    # also carries the rounds it waited through before stopping, and the saved
+    # model is not the one that was evaluated (1.0.0 served 327 trees of 277).
+    return booster[:best], best
 
 
 def risk(booster: xgb.Booster, x: pd.DataFrame, rounds: int | None = None) -> np.ndarray:
@@ -188,19 +223,29 @@ def c_index(y: pd.DataFrame, scores: np.ndarray) -> float:
     return float(result[0])
 
 
-def out_of_fold(x: pd.DataFrame, y: pd.DataFrame, params: dict, seed: int, folds: int = 5):
+def out_of_fold(
+    x: pd.DataFrame,
+    y: pd.DataFrame,
+    params: dict,
+    seed: int,
+    folds: int = 5,
+    masking: Masking | None = None,
+):
     """Out-of-fold risk scores for every training patient.
 
     These are what the reference distribution and the displayed KM tertiles are
     built from. Using in-sample scores here is the subtle error that makes a
-    model look better to a clinician than it is.
+    model look better to a clinician than it is. Folds are made on the recorded
+    rows, before any masking, and held-out patients are scored as recorded.
     """
     scores = np.full(len(x), np.nan)
     splitter = StratifiedKFold(n_splits=folds, shuffle=True, random_state=seed)
     strata = y["event"].astype(str).to_numpy()
 
     for index, (train_idx, hold_idx) in enumerate(splitter.split(x, strata), start=1):
-        booster, rounds = fit(x.iloc[train_idx], y.iloc[train_idx], params, seed + index)
+        booster, rounds = fit(
+            x.iloc[train_idx], y.iloc[train_idx], params, seed + index, masking=masking
+        )
         scores[hold_idx] = risk(booster, x.iloc[hold_idx], rounds)
         print(f"  fold {index}/{folds}: {rounds} rounds")
 
@@ -246,6 +291,12 @@ def main() -> int:
     parser.add_argument("--seed", default=20261111, type=int)
     parser.add_argument("--test-size", default=0.2, type=float)
     parser.add_argument("--features-only", action="store_true")
+    parser.add_argument(
+        "--mask-rate",
+        default=masking_module.DEFAULT_RATE,
+        type=float,
+        help="chance of hiding each input group in a patient's masked copy; 0 turns masking off",
+    )
     args = parser.parse_args()
 
     schema, x_train, y_train, x_test, y_test = prepare(
@@ -268,8 +319,18 @@ def main() -> int:
     if args.features_only:
         return 0
 
-    print("\nfitting (default hyperparameters, early stopping)")
-    booster, rounds = fit(x_train, y_train, DEFAULT_PARAMS, args.seed)
+    masking = (
+        masking_module.for_schema(schema, args.mask_rate) if args.mask_rate > 0 else None
+    )
+    print(
+        "\nfitting (default hyperparameters, early stopping"
+        + (f", masked copy per patient at rate {args.mask_rate})" if masking else ")")
+    )
+    booster, rounds = fit(x_train, y_train, DEFAULT_PARAMS, args.seed, masking=masking)
+    if booster.num_boosted_rounds() != rounds:
+        raise AssertionError(
+            f"saved model has {booster.num_boosted_rounds()} rounds, evaluated {rounds}"
+        )
     print(f"  {rounds} boosting rounds")
 
     train_c = c_index(y_train, risk(booster, x_train, rounds))
@@ -284,7 +345,7 @@ def main() -> int:
         )
 
     print("\nout-of-fold scores for the reference cohort")
-    oof = out_of_fold(x_train, y_train, DEFAULT_PARAMS, args.seed)
+    oof = out_of_fold(x_train, y_train, DEFAULT_PARAMS, args.seed, masking=masking)
     print(f"  out-of-fold C-index {c_index(y_train, oof):.4f}")
 
     args.out.mkdir(parents=True, exist_ok=True)
@@ -324,6 +385,8 @@ def main() -> int:
                 "c_index_test": test_c,
                 "c_index_out_of_fold": c_index(y_train, oof),
                 "os_anchor": "date of sequencing",
+                "gene_symbols": "resolved to cBioPortal's current symbols, see genes.py",
+                "training_masking": masking.describe() if masking else None,
                 "excluded_by_design": [
                     "MET_COUNT",
                     "MET_SITE_COUNT",

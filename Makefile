@@ -2,7 +2,7 @@
 PY := .venv/bin/python
 PIP := .venv/bin/pip
 
-.PHONY: setup download verify-data features train ablation test demo serve figures artifact-size clean
+.PHONY: setup download verify-data features train ablation test demo serve figures artifact-size clean tune validate-external stress-test
 
 setup:
 	python3 -m venv .venv
@@ -54,3 +54,18 @@ clean:
 # Random search, ranked on out-of-fold C-index over the training split only.
 tune: download
 	PYTHONPATH=src $(PY) src/tune.py --trials 120 --folds 5
+
+# Validation step 1: the served model on MSK-CHORD patients who are not in
+# MSK-MET. Point EXTERNAL_DIR at an existing copy of the study to skip the
+# download, e.g. make validate-external EXTERNAL_DIR=../mtb/study/msk_chord_2024
+EXTERNAL_STUDY := msk_chord_2024
+EXTERNAL_DIR ?= data/$(EXTERNAL_STUDY)
+
+validate-external: download
+	@test -d $(EXTERNAL_DIR) || PYTHONPATH=src $(PY) src/download.py --study $(EXTERNAL_STUDY)
+	PYTHONPATH=src $(PY) src/validate_external.py --study-dir $(EXTERNAL_DIR)
+
+# Validation step 2: the served model on the MSK-MET test split, with inputs
+# taken away one at a time.
+stress-test: download
+	PYTHONPATH=src $(PY) src/stress_test.py
