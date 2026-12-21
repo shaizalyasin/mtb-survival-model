@@ -20,11 +20,18 @@ cross-validation makes must keep a patient's two rows on the same side.
 
 Cancer type is never hidden. The design treats it as a required input: a model
 that does not know the cancer type should not answer.
+
+A group can be given its own rate. The small panel needs one: at the shared rate
+of 0.2, model 1.1.0 still made a patient whose genes were cut to IMPACT341 look
+12.6 percentile points riskier, because the 1,400 patients really sequenced on
+it, who fared badly, were too large a share of all rows with that pattern.
+Model 1.2.0 hides it at 0.5, alongside the sequencing-period columns in
+features.py; together they bring that shift to 3.5 points (report.md).
 """
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 import numpy as np
 import pandas as pd
@@ -41,6 +48,7 @@ GROUPS = (
 )
 DEFAULT_RATE = 0.2
 SMALL_PANEL = "IMPACT341"
+SMALL_PANEL_RATE = 0.5
 GENE_PREFIXES = ("mut_", "amp_", "del_")
 CNA_PREFIXES = ("amp_", "del_")
 
@@ -60,6 +68,16 @@ SCALAR_GROUPS = {
 class Masking:
     rate: float
     small_panel_genes: frozenset[str]
+    # Group -> rate, for groups that should not use `rate`.
+    group_rates: dict[str, float] = field(default_factory=dict)
+
+    def __post_init__(self):
+        unknown = set(self.group_rates) - set(GROUPS)
+        if unknown:
+            raise ValueError(f"unknown masking groups: {sorted(unknown)}")
+
+    def rates(self) -> np.ndarray:
+        return np.array([self.group_rates.get(g, self.rate) for g in GROUPS])
 
     def _columns(self, columns: list[str]) -> dict[str, list[tuple[int, float]]]:
         """Group -> (column position, value) pairs for these columns."""
@@ -91,7 +109,7 @@ class Masking:
         return pd.DataFrame(values, columns=x.columns, index=x.index)
 
     def masked_copy(self, x: pd.DataFrame, rng: np.random.Generator) -> pd.DataFrame:
-        hidden = rng.random((len(x), len(GROUPS))) < self.rate
+        hidden = rng.random((len(x), len(GROUPS))) < self.rates()
         # At least one group per copy, so no copy is a plain duplicate.
         empty = ~hidden.any(axis=1)
         hidden[np.flatnonzero(empty), rng.integers(0, len(GROUPS), empty.sum())] = True
@@ -107,11 +125,18 @@ class Masking:
     def describe(self) -> dict:
         return {
             "rate": self.rate,
+            "group_rates": dict(self.group_rates),
             "groups": list(GROUPS),
             "small_panel": SMALL_PANEL,
             "copies_per_patient": 1,
         }
 
 
-def for_schema(schema, rate: float = DEFAULT_RATE) -> Masking:
-    return Masking(rate=rate, small_panel_genes=frozenset(schema.panels[SMALL_PANEL]))
+def for_schema(
+    schema, rate: float = DEFAULT_RATE, small_panel_rate: float | None = None
+) -> Masking:
+    return Masking(
+        rate=rate,
+        small_panel_genes=frozenset(schema.panels[SMALL_PANEL]),
+        group_rates={} if small_panel_rate is None else {"small_panel": small_panel_rate},
+    )

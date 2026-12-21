@@ -427,6 +427,7 @@ def main() -> int:
     print("scoring the MSK-MET test split for comparison")
     seed = args.seed if args.seed is not None else int(model.card["seed"])
     _, _, test_rows, test_labels = split_rows(args.training_study_dir, seed, args.test_size)
+    test_rows = [feat.as_served(row) for row in test_rows]  # as the portal would send them
     test_labels = test_labels.loc[[row.patient_id for row in test_rows]]
     msk_met_test = evaluate(
         test_labels,

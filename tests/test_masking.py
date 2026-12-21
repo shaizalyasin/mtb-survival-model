@@ -109,6 +109,22 @@ def test_augment_doubles_rows_and_every_copy_hides_something():
     assert (~same).any(axis=1).all(), "a masked copy is identical to its original"
 
 
+def test_a_group_can_have_its_own_rate():
+    patients = _patients(50)
+    schema = feat.build_schema(patients, PANELS, min_patients=1)
+    rows = feat.build_matrix(patients, schema)
+
+    # Every copy cuts genes to the small panel and hides nothing else.
+    m = masking.for_schema(schema, rate=0.0, small_panel_rate=1.0)
+    copy = m.masked_copy(rows, np.random.default_rng(1))
+    served = feat.build_matrix([AS_SERVED["small_panel"](p) for p in patients], schema)
+    np.testing.assert_array_equal(np.isnan(copy.to_numpy()), np.isnan(served.to_numpy()))
+    assert m.describe()["group_rates"] == {"small_panel": 1.0}
+
+    with pytest.raises(ValueError):
+        masking.Masking(rate=0.2, small_panel_genes=frozenset(), group_rates={"panel": 0.5})
+
+
 def test_fit_saves_exactly_the_rounds_it_evaluated():
     rng = np.random.default_rng(0)
     patients = []

@@ -1,10 +1,10 @@
 {
-  "model_version": "1.1.0",
-  "schema_version": "1.1.0",
+  "model_version": "1.2.0",
+  "schema_version": "1.2.0",
   "trained_on": "msk_met_2021",
   "data_licence": "ODC-ODbL-1.0",
   "seed": 20261111,
-  "boosting_rounds": 299,
+  "boosting_rounds": 312,
   "params": {
     "objective": "survival:cox",
     "eval_metric": "cox-nloglik",
@@ -18,14 +18,27 @@
   },
   "n_train": 19648,
   "n_test": 4913,
-  "n_features": 739,
-  "c_index_train": 0.7375343495801654,
-  "c_index_test": 0.7081544535068457,
-  "c_index_out_of_fold": 0.7007097850239399,
+  "n_features": 741,
+  "c_index_train": 0.7325024400321298,
+  "c_index_test": 0.7053849257748859,
+  "c_index_out_of_fold": 0.6953036946961993,
+  "c_index_test_recorded_period": 0.7112617130974186,
+  "c_index_out_of_fold_recorded_period": 0.7019632519214338,
+  "sequencing_period": {
+    "panels": [
+      "IMPACT341",
+      "IMPACT410"
+    ],
+    "served_as": "current period (IMPACT468 or later)",
+    "note": "scores above are as served unless named recorded_period"
+  },
   "os_anchor": "date of sequencing",
   "gene_symbols": "resolved to cBioPortal's current symbols, see genes.py",
   "training_masking": {
     "rate": 0.2,
+    "group_rates": {
+      "small_panel": 0.5
+    },
     "groups": [
       "age",
       "sex",

@@ -22,21 +22,28 @@ fetched live from a portal, render the figure.
 
 | | |
 | --- | --- |
-| Model | 1.1.0 |
+| Model | 1.2.0 |
 | Cohort | `msk_met_2021`, 24,561 patients after exclusions |
-| Features | 739 (8 clinical, 54 cancer type, 440 mutation, 168 amplification, 69 deletion) |
-| Test C-index | **0.7082** |
-| Out-of-fold C-index | 0.7007 |
-| Time-dependent AUC, 12 / 24 / 60 months | 0.737 / 0.748 / 0.706 |
-| Integrated Brier score | 0.188 (0.25 = always predicting 50%) |
-| Unseen MSK-CHORD patients, C-index | 0.7184 (n = 11,935) |
+| Features | 741 (8 clinical, 2 sequencing period, 54 cancer type, 440 mutation, 168 amplification, 69 deletion) |
+| Test C-index, as served | **0.7054** |
+| Out-of-fold C-index, as served | 0.6953 |
+| Time-dependent AUC, 12 / 24 / 60 months | 0.734 / 0.747 / 0.734 |
+| Integrated Brier score | 0.183 (0.25 = always predicting 50%) |
+| Unseen MSK-CHORD patients, C-index | 0.7160 (n = 11,935) |
 
-1.1.0 changes three things from 1.0.0: gene symbols are resolved to the
-portal's current names, training hides inputs at random so that "missing" stops
-meaning "older panel", and the saved model is cut to the trees that were
-evaluated. It gives up 0.004 of test C-index for much smaller swings when an
-input is missing. Full numbers, per-cancer-type breakdown and limitations are
-in [`report.md`](report.md).
+1.2.0 changes four things from 1.0.0:
+- Gene symbols are resolved to the portal's current names.
+- Training hides inputs at random, and the smallest panel more often than the
+  rest, so that "missing" stops meaning "older panel".
+- Two columns record the sequencing period in training. Serving never fills
+  them, so every served patient is scored as sequenced in the current period.
+- The saved model is cut to the trees that were evaluated.
+
+"As served" means scored that way. With each test patient's recorded period
+instead, the test C-index is 0.7113, against 0.7126 for 1.0.0. In exchange, a
+missing input or a small panel moves a patient's percentile far less. Full
+numbers, per-cancer-type breakdown and limitations are in
+[`report.md`](report.md).
 
 ## The number to compare against, and why ours is lower
 
@@ -80,7 +87,7 @@ Three things come out of that:
 Arm 4 is not a model anyone should deploy. It is a measurement, and the schema
 flag that enables it is never set on a served model.
 
-Within a single cancer type the picture is more sober: 0.56 for high-grade
+Within a single cancer type the picture is more sober: 0.55 for high-grade
 serous ovarian up to 0.77 for prostate. See [`report.md`](report.md).
 
 ## What the model is allowed to know
@@ -93,7 +100,7 @@ Explicitly excluded, with the reason recorded in [`src/load.py`](src/load.py):
 `MET_COUNT`, `MET_SITE_COUNT`, `IS_DIST_MET_MAPPED`, `METASTATIC_SITE`,
 `AGE_AT_EVIDENCE_OF_METS`, the 21 `DMETS_DX_*` site flags, and treatment.
 
-## Three things found in the data that change the result
+## Four things found in the data that change the result
 
 **Off-panel genes are untested, not wild type.** MSK-MET mixes three IMPACT
 panel versions, and 32% of patients were sequenced on a panel smaller than the
@@ -110,6 +117,16 @@ had 38 gene columns under old names that matched no panel, so they were empty
 for every patient and mutations recorded under those names were ignored.
 [`src/genes.py`](src/genes.py) now resolves every symbol through the portal's
 gene table before training, so training sees the names serving sees.
+
+**The panel also marks when a patient was sequenced.** MSK moved from
+IMPACT341 to IMPACT410 to IMPACT468 over the cohort's years, and patients on
+the older panels fared much worse: 24-month survival 0.45 on IMPACT341 against
+0.66 on IMPACT468. Models 1.0.0 and 1.1.0 picked that up from the pattern of
+untested genes, so any patient on a small panel was scored as if sequenced in
+2014. Model 1.2.0 gives the period its own two columns, filled from the panel
+in training and never by serving, and hides the small panel more often in
+training. A patient whose genes are cut to IMPACT341 now moves 3.5 percentile
+points on average, against 12.6 in 1.1.0 and 24.5 in 1.0.0.
 
 The shipped schema carries **five** panels rather than those three. Training
 only ever saw the three in MSK-MET, but a served study can use others, and
@@ -185,11 +202,11 @@ The percentile is the primary output. A raw Cox score means nothing on its own.
   Transferring to another site's assay is not free: the overlapping gene set
   has to be checked and genes outside it set to missing, not zero. The
   machinery for that exists but has only been exercised on IMPACT panels.
-  Training with inputs hidden at random removed most of the bias from missing
-  data, but not all of it: a patient whose genes are cut to the smallest panel
-  still looks 13 percentile points riskier on average (see
-  [`report.md`](report.md)). On 11,935 MSK-CHORD patients not in MSK-MET, same
-  hospital, the C-index is 0.718.
+  Hiding inputs at random in training, and the sequencing-period columns,
+  removed most of the bias from missing data and small panels: a patient whose
+  genes are cut to the smallest panel now looks 3.5 percentile points riskier
+  on average (see [`report.md`](report.md)). On 11,935 MSK-CHORD patients not
+  in MSK-MET, same hospital, the C-index is 0.716.
 - **No treatment data.** This predicts prognosis under whatever care the MSK
   cohort received. It is not a treatment-effect model and must not be read as
   one.

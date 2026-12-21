@@ -1,5 +1,5 @@
 {
-  "version": "1.1.0",
+  "version": "1.2.0",
   "oncotree_codes": [
     "ACYC",
     "ANSC",
@@ -2885,6 +2885,8 @@
     "fga",
     "tmb_missing",
     "msi_score_missing",
+    "period_IMPACT341",
+    "period_IMPACT410",
     "onco_ACYC",
     "onco_ANSC",
     "onco_APAD",
@@ -3617,5 +3619,9 @@
     "del_ZFHX3",
     "del_ZRSR2"
   ],
-  "include_mets_probe": false
+  "include_mets_probe": false,
+  "period_panels": [
+    "IMPACT341",
+    "IMPACT410"
+  ]
 }

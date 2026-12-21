@@ -13,10 +13,19 @@ Both paths first normalise their very different inputs into `PatientFeatures`:
 Missing values are never imputed. They stay NaN and XGBoost routes them down
 its learned missing branch. See `panels.py` for why an off-panel gene is NaN
 rather than 0.
+
+One input is deliberately different between the paths: the sequencing period.
+MSK-MET patients on the older panels fared much worse, and without a column for
+it the model learned that from the pattern of untested genes, so any patient on
+a small panel was scored as if sequenced in 2014. The period columns give that
+effect its own place. Training fills them from the panel each sample was
+sequenced on; serving never does, so every served patient is scored as
+sequenced in the current period, which is the one a new patient is in.
 """
 
 from __future__ import annotations
 
+import dataclasses
 import json
 from dataclasses import dataclass, field, asdict
 from pathlib import Path
@@ -29,7 +38,10 @@ from load import PATIENT_COLS, SAMPLE_COLS, SILENT_CLASSES, parse_age
 from panels import panel_sets
 
 # 1.1.0: gene symbols resolved to the portal's current names (see genes.py).
-SCHEMA_VERSION = "1.1.0"
+# 1.2.0: sequencing-period columns, set in training only (module docstring).
+SCHEMA_VERSION = "1.2.0"
+
+PERIOD_PREFIX = "period_"
 
 OTHER_CODE = "OTHER"
 
@@ -72,6 +84,12 @@ class PatientFeatures:
     # attribute means something slightly different from the trained one.
     caveats: tuple[str, ...] = ()
 
+    # The panel the sample was sequenced on, read as a marker of when. Set only
+    # by `from_flat_files`; `from_api_payloads` leaves it None, which builds as
+    # the current period. Unlike `panel` it does not decide which genes count
+    # as tested.
+    period_panel: str | None = None
+
     # Leakage probe, used by one ablation arm and never served. This counts
     # metastatic sites recorded over the patient's entire disease course, so
     # relative to sequencing it is future information. It is populated only
@@ -101,10 +119,17 @@ class FeatureSchema:
     # result depends on a feature unavailable at sequencing time. A schema
     # written with this set must not be served.
     include_mets_probe: bool = False
+    # Panels that mark an earlier sequencing period, one column each. The
+    # current period is all zeros. Empty in schemas before 1.2.0.
+    period_panels: list[str] = field(default_factory=list)
 
     @property
     def numeric_columns(self) -> list[str]:
         return list(NUMERIC_COLUMNS)
+
+    @property
+    def period_columns(self) -> list[str]:
+        return [f"{PERIOD_PREFIX}{panel}" for panel in self.period_panels]
 
     def save(self, path: Path) -> None:
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -136,9 +161,11 @@ def _columns(
     amp_genes: list[str],
     del_genes: list[str],
     include_mets_probe: bool = False,
+    period_panels: list[str] = (),
 ) -> list[str]:
     return (
         list(NUMERIC_COLUMNS)
+        + [f"{PERIOD_PREFIX}{panel}" for panel in period_panels]
         + [f"onco_{code}" for code in oncotree_codes]
         + [f"mut_{gene}" for gene in mutation_genes]
         + [f"amp_{gene}" for gene in amp_genes]
@@ -152,6 +179,7 @@ def build_schema(
     panels: dict[str, list[str]],
     min_patients: int = MIN_PATIENTS_PER_FEATURE,
     include_mets_probe: bool = False,
+    period_panels: list[str] = (),
 ) -> FeatureSchema:
     """Derive the column set from the training rows only.
 
@@ -189,9 +217,15 @@ def build_schema(
         del_genes=del_genes,
         panels={name: sorted(genes) for name, genes in panels.items()},
         columns=_columns(
-            oncotree_codes, mutation_genes, amp_genes, del_genes, include_mets_probe
+            oncotree_codes,
+            mutation_genes,
+            amp_genes,
+            del_genes,
+            include_mets_probe,
+            list(period_panels),
         ),
         include_mets_probe=include_mets_probe,
+        period_panels=list(period_panels),
     )
 
 
@@ -232,6 +266,9 @@ def build_row(patient: PatientFeatures, schema: FeatureSchema) -> np.ndarray:
     values.append(1.0 if patient.tmb is None else 0.0)
     values.append(1.0 if patient.msi_score is None else 0.0)
 
+    for panel in schema.period_panels:
+        values.append(1.0 if patient.period_panel == panel else 0.0)
+
     code = patient.oncotree_code if patient.oncotree_code in schema.oncotree_codes else OTHER_CODE
     for candidate in schema.oncotree_codes:
         values.append(1.0 if candidate == code else 0.0)
@@ -268,6 +305,24 @@ def build_matrix(rows: list[PatientFeatures], schema: FeatureSchema) -> pd.DataF
         columns=schema.columns,
         index=[row.patient_id for row in rows],
     )
+
+
+def as_served(patient: PatientFeatures) -> PatientFeatures:
+    """The patient as serving would see them: in the current period."""
+    return dataclasses.replace(patient, period_panel=None)
+
+
+def as_served_matrix(x: pd.DataFrame, schema: FeatureSchema) -> pd.DataFrame:
+    """Rows already built, as `as_served` would have built them.
+
+    The period columns are the only difference, so zeroing them is enough;
+    tests/test_period.py holds the two equal.
+    """
+    if not schema.period_panels:
+        return x
+    served = x.copy()
+    served[schema.period_columns] = 0.0
+    return served
 
 
 # --------------------------------------------------------------------------
@@ -359,6 +414,7 @@ def from_flat_files(cohort, panels: dict[str, list[str]]) -> list[PatientFeature
                 mutated_genes=mutated.get(sample_id, frozenset()),
                 amplified_genes=amplified.get(sample_id, frozenset()),
                 deleted_genes=deleted.get(sample_id, frozenset()),
+                period_panel=panel,
                 met_site_count=_optional_float(record.get("MET_SITE_COUNT")),
             )
         )

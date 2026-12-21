@@ -51,6 +51,8 @@ def test_predict_returns_a_percentile_and_reference_cohort():
     assert body["reference_cohort"]["oncotree_code"] == "LUAD"
     assert body["reference_cohort"]["n"] >= 100
     assert body["attributions"], "expected non-empty attributions"
+    # The same for every served patient, so not an explanation of this one.
+    assert not any(a["column"].startswith("period_") for a in body["attributions"])
     assert "not for clinical decision-making" in body["disclaimer"]
 
 

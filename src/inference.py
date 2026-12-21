@@ -30,7 +30,7 @@ from sksurv.nonparametric import kaplan_meier_estimator
 import features as feat
 from features import FeatureSchema, PatientFeatures
 
-MODEL_VERSION = "1.1.0"
+MODEL_VERSION = "1.2.0"
 
 # Below this, a cancer-type-specific reference distribution is too small to
 # quote a percentile against, so we fall back to pan-cancer and say so.
@@ -167,7 +167,14 @@ class RiskModel:
 
         # pred_contribs appends the bias term, which is not a feature.
         feature_contributions = contributions[: len(self._columns)]
-        ranked = np.argsort(np.abs(feature_contributions))[::-1][:TOP_ATTRIBUTIONS]
+        # The period columns hold the same value for every served patient, and
+        # the reference cohort is scored with it too, so they say nothing about
+        # this patient and are not shown.
+        ranked = [
+            index
+            for index in np.argsort(np.abs(feature_contributions))[::-1]
+            if not self._columns[index].startswith(feat.PERIOD_PREFIX)
+        ][:TOP_ATTRIBUTIONS]
         attributions = [
             {
                 "feature": human_label(self._columns[index], row[index]),

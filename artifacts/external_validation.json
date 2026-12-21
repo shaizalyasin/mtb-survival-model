@@ -1,6 +1,6 @@
 {
   "study": "msk_chord_2024",
-  "model_version": "1.1.0",
+  "model_version": "1.2.0",
   "gene_names": "portal",
   "follow_up_cut_months": 80.9,
   "patients": {
@@ -21,20 +21,20 @@
   "unseen": {
     "n": 11935,
     "events": 4058,
-    "c_index": 0.7184,
+    "c_index": 0.716,
     "c_index_95ci": [
-      0.7107,
-      0.7254
+      0.7082,
+      0.7228
     ],
     "time_dependent_auc": {
       "per_horizon": {
-        "12_months": 0.7485,
-        "24_months": 0.7535,
-        "60_months": 0.7084
+        "12_months": 0.7458,
+        "24_months": 0.7516,
+        "60_months": 0.7137
       },
-      "mean": 0.7354
+      "mean": 0.7358
     },
-    "integrated_brier_score": 0.185,
+    "integrated_brier_score": 0.186,
     "grid_months": [
       1.1,
       76.8
@@ -45,102 +45,102 @@
         "oncotree_code": "LUAD",
         "n": 2215,
         "events": 713,
-        "c_index": 0.7045,
-        "msk_met_test_c_index": 0.6844
+        "c_index": 0.7059,
+        "msk_met_test_c_index": 0.6815
       },
       {
         "oncotree_code": "IDC",
         "n": 1474,
         "events": 323,
-        "c_index": 0.7194,
-        "msk_met_test_c_index": 0.7407
+        "c_index": 0.7133,
+        "msk_met_test_c_index": 0.7282
       },
       {
         "oncotree_code": "COAD",
         "n": 1346,
         "events": 348,
-        "c_index": 0.6228,
-        "msk_met_test_c_index": 0.6275
+        "c_index": 0.616,
+        "msk_met_test_c_index": 0.6217
       },
       {
         "oncotree_code": "PRAD",
         "n": 1334,
         "events": 230,
-        "c_index": 0.7533,
-        "msk_met_test_c_index": 0.7664
+        "c_index": 0.754,
+        "msk_met_test_c_index": 0.7653
       },
       {
         "oncotree_code": "PAAD",
         "n": 1276,
         "events": 726,
-        "c_index": 0.6354,
-        "msk_met_test_c_index": 0.6116
+        "c_index": 0.6395,
+        "msk_met_test_c_index": 0.6111
       },
       {
         "oncotree_code": "BRCA",
         "n": 942,
         "events": 390,
-        "c_index": 0.6413,
+        "c_index": 0.6336,
         "msk_met_test_c_index": null
       },
       {
         "oncotree_code": "READ",
         "n": 624,
         "events": 112,
-        "c_index": 0.6857,
-        "msk_met_test_c_index": 0.6469
+        "c_index": 0.6703,
+        "msk_met_test_c_index": 0.6277
       },
       {
         "oncotree_code": "NSCLC",
         "n": 476,
         "events": 277,
-        "c_index": 0.5744,
+        "c_index": 0.5711,
         "msk_met_test_c_index": null
       },
       {
         "oncotree_code": "LUSC",
         "n": 348,
         "events": 157,
-        "c_index": 0.5959,
-        "msk_met_test_c_index": 0.6958
+        "c_index": 0.584,
+        "msk_met_test_c_index": 0.7028
       },
       {
         "oncotree_code": "COADREAD",
         "n": 329,
         "events": 84,
-        "c_index": 0.5945,
+        "c_index": 0.5928,
         "msk_met_test_c_index": null
       },
       {
         "oncotree_code": "ILC",
         "n": 238,
         "events": 75,
-        "c_index": 0.6458,
+        "c_index": 0.6568,
         "msk_met_test_c_index": null
       },
       {
         "oncotree_code": "BRCNOS",
         "n": 205,
         "events": 97,
-        "c_index": 0.6086,
+        "c_index": 0.6099,
         "msk_met_test_c_index": null
       },
       {
         "oncotree_code": "BRCANOS",
         "n": 126,
         "events": 64,
-        "c_index": 0.6539,
+        "c_index": 0.6529,
         "msk_met_test_c_index": null
       },
       {
         "oncotree_code": "MACR",
         "n": 108,
         "events": 42,
-        "c_index": 0.5431,
+        "c_index": 0.5227,
         "msk_met_test_c_index": null
       }
     ],
-    "c_index_age_hidden": 0.7218,
+    "c_index_age_hidden": 0.7186,
     "inputs": {
       "n": 11935,
       "missing_pct": {
@@ -169,272 +169,272 @@
       {
         "oncotree_code": "COAD",
         "tertile": "low",
-        "n": 517,
-        "share_pct": 38.4,
-        "observed_survival_12m": 0.925,
-        "reference_survival_12m": 0.867,
-        "observed_survival_24m": 0.829,
-        "reference_survival_24m": 0.768
-      },
-      {
-        "oncotree_code": "COAD",
-        "tertile": "intermediate",
-        "n": 483,
-        "share_pct": 35.9,
-        "observed_survival_12m": 0.899,
-        "reference_survival_12m": 0.835,
-        "observed_survival_24m": 0.724,
-        "reference_survival_24m": 0.669
-      },
-      {
-        "oncotree_code": "COAD",
-        "tertile": "high",
-        "n": 346,
-        "share_pct": 25.7,
-        "observed_survival_12m": 0.797,
-        "reference_survival_12m": 0.749,
-        "observed_survival_24m": 0.601,
-        "reference_survival_24m": 0.577
-      },
-      {
-        "oncotree_code": "COADREAD",
-        "tertile": "low",
-        "n": 79,
-        "share_pct": 24.0,
-        "observed_survival_12m": 0.886,
-        "reference_survival_12m": 0.888,
-        "observed_survival_24m": 0.799,
-        "reference_survival_24m": 0.832
-      },
-      {
-        "oncotree_code": "COADREAD",
-        "tertile": "intermediate",
-        "n": 108,
-        "share_pct": 32.8,
-        "observed_survival_12m": 0.879,
-        "reference_survival_12m": 0.88,
-        "observed_survival_24m": 0.775,
-        "reference_survival_24m": 0.771
-      },
-      {
-        "oncotree_code": "COADREAD",
-        "tertile": "high",
-        "n": 142,
-        "share_pct": 43.2,
-        "observed_survival_12m": 0.814,
-        "reference_survival_12m": 0.753,
-        "observed_survival_24m": 0.676,
-        "reference_survival_24m": 0.487
-      },
-      {
-        "oncotree_code": "IDC",
-        "tertile": "low",
-        "n": 597,
-        "share_pct": 40.5,
-        "observed_survival_12m": 0.967,
-        "reference_survival_12m": 0.979,
-        "observed_survival_24m": 0.928,
-        "reference_survival_24m": 0.95
-      },
-      {
-        "oncotree_code": "IDC",
-        "tertile": "intermediate",
-        "n": 662,
-        "share_pct": 44.9,
-        "observed_survival_12m": 0.884,
-        "reference_survival_12m": 0.878,
-        "observed_survival_24m": 0.773,
+        "n": 466,
+        "share_pct": 34.6,
+        "observed_survival_12m": 0.922,
+        "reference_survival_12m": 0.857,
+        "observed_survival_24m": 0.837,
         "reference_survival_24m": 0.763
       },
       {
+        "oncotree_code": "COAD",
+        "tertile": "intermediate",
+        "n": 506,
+        "share_pct": 37.6,
+        "observed_survival_12m": 0.903,
+        "reference_survival_12m": 0.842,
+        "observed_survival_24m": 0.731,
+        "reference_survival_24m": 0.677
+      },
+      {
+        "oncotree_code": "COAD",
+        "tertile": "high",
+        "n": 374,
+        "share_pct": 27.8,
+        "observed_survival_12m": 0.806,
+        "reference_survival_12m": 0.752,
+        "observed_survival_24m": 0.605,
+        "reference_survival_24m": 0.573
+      },
+      {
+        "oncotree_code": "COADREAD",
+        "tertile": "low",
+        "n": 69,
+        "share_pct": 21.0,
+        "observed_survival_12m": 0.866,
+        "reference_survival_12m": 0.871,
+        "observed_survival_24m": 0.805,
+        "reference_survival_24m": 0.817
+      },
+      {
+        "oncotree_code": "COADREAD",
+        "tertile": "intermediate",
+        "n": 122,
+        "share_pct": 37.1,
+        "observed_survival_12m": 0.903,
+        "reference_survival_12m": 0.87,
+        "observed_survival_24m": 0.802,
+        "reference_survival_24m": 0.754
+      },
+      {
+        "oncotree_code": "COADREAD",
+        "tertile": "high",
+        "n": 138,
+        "share_pct": 41.9,
+        "observed_survival_12m": 0.8,
+        "reference_survival_12m": 0.78,
+        "observed_survival_24m": 0.646,
+        "reference_survival_24m": 0.516
+      },
+      {
+        "oncotree_code": "IDC",
+        "tertile": "low",
+        "n": 506,
+        "share_pct": 34.3,
+        "observed_survival_12m": 0.974,
+        "reference_survival_12m": 0.975,
+        "observed_survival_24m": 0.947,
+        "reference_survival_24m": 0.929
+      },
+      {
+        "oncotree_code": "IDC",
+        "tertile": "intermediate",
+        "n": 622,
+        "share_pct": 42.2,
+        "observed_survival_12m": 0.893,
+        "reference_survival_12m": 0.856,
+        "observed_survival_24m": 0.787,
+        "reference_survival_24m": 0.761
+      },
+      {
         "oncotree_code": "IDC",
         "tertile": "high",
-        "n": 215,
-        "share_pct": 14.6,
-        "observed_survival_12m": 0.775,
-        "reference_survival_12m": 0.706,
-        "observed_survival_24m": 0.567,
-        "reference_survival_24m": 0.491
+        "n": 346,
+        "share_pct": 23.5,
+        "observed_survival_12m": 0.813,
+        "reference_survival_12m": 0.73,
+        "observed_survival_24m": 0.637,
+        "reference_survival_24m": 0.515
       },
       {
         "oncotree_code": "ILC",
         "tertile": "low",
-        "n": 62,
-        "share_pct": 26.1,
-        "observed_survival_12m": 0.933,
+        "n": 56,
+        "share_pct": 23.5,
+        "observed_survival_12m": 0.945,
         "reference_survival_12m": 0.979,
-        "observed_survival_24m": 0.878,
-        "reference_survival_24m": 0.914
+        "observed_survival_24m": 0.904,
+        "reference_survival_24m": 0.903
       },
       {
         "oncotree_code": "ILC",
         "tertile": "intermediate",
-        "n": 105,
-        "share_pct": 44.1,
-        "observed_survival_12m": 0.891,
-        "reference_survival_12m": 0.88,
-        "observed_survival_24m": 0.799,
+        "n": 87,
+        "share_pct": 36.6,
+        "observed_survival_12m": 0.892,
+        "reference_survival_12m": 0.869,
+        "observed_survival_24m": 0.796,
         "reference_survival_24m": 0.79
       },
       {
         "oncotree_code": "ILC",
         "tertile": "high",
-        "n": 71,
-        "share_pct": 29.8,
-        "observed_survival_12m": 0.813,
-        "reference_survival_12m": 0.785,
-        "observed_survival_24m": 0.658,
-        "reference_survival_24m": 0.621
+        "n": 95,
+        "share_pct": 39.9,
+        "observed_survival_12m": 0.828,
+        "reference_survival_12m": 0.796,
+        "observed_survival_24m": 0.685,
+        "reference_survival_24m": 0.632
       },
       {
         "oncotree_code": "LUAD",
         "tertile": "low",
-        "n": 810,
-        "share_pct": 36.6,
-        "observed_survival_12m": 0.925,
-        "reference_survival_12m": 0.916,
-        "observed_survival_24m": 0.873,
-        "reference_survival_24m": 0.833
-      },
-      {
-        "oncotree_code": "LUAD",
-        "tertile": "intermediate",
-        "n": 770,
-        "share_pct": 34.8,
-        "observed_survival_12m": 0.794,
-        "reference_survival_12m": 0.798,
-        "observed_survival_24m": 0.667,
-        "reference_survival_24m": 0.644
-      },
-      {
-        "oncotree_code": "LUAD",
-        "tertile": "high",
-        "n": 635,
-        "share_pct": 28.7,
-        "observed_survival_12m": 0.616,
-        "reference_survival_12m": 0.591,
-        "observed_survival_24m": 0.448,
-        "reference_survival_24m": 0.402
-      },
-      {
-        "oncotree_code": "LUSC",
-        "tertile": "low",
-        "n": 87,
-        "share_pct": 25.0,
-        "observed_survival_12m": 0.803,
-        "reference_survival_12m": 0.734,
-        "observed_survival_24m": 0.642,
-        "reference_survival_24m": 0.564
-      },
-      {
-        "oncotree_code": "LUSC",
-        "tertile": "intermediate",
-        "n": 144,
-        "share_pct": 41.4,
-        "observed_survival_12m": 0.685,
-        "reference_survival_12m": 0.664,
-        "observed_survival_24m": 0.521,
-        "reference_survival_24m": 0.483
-      },
-      {
-        "oncotree_code": "LUSC",
-        "tertile": "high",
-        "n": 117,
-        "share_pct": 33.6,
-        "observed_survival_12m": 0.606,
-        "reference_survival_12m": 0.525,
-        "observed_survival_24m": 0.406,
-        "reference_survival_24m": 0.32
-      },
-      {
-        "oncotree_code": "PAAD",
-        "tertile": "low",
-        "n": 423,
-        "share_pct": 33.2,
-        "observed_survival_12m": 0.738,
-        "reference_survival_12m": 0.721,
-        "observed_survival_24m": 0.533,
-        "reference_survival_24m": 0.502
-      },
-      {
-        "oncotree_code": "PAAD",
-        "tertile": "intermediate",
-        "n": 488,
-        "share_pct": 38.2,
-        "observed_survival_12m": 0.637,
-        "reference_survival_12m": 0.612,
-        "observed_survival_24m": 0.329,
-        "reference_survival_24m": 0.335
-      },
-      {
-        "oncotree_code": "PAAD",
-        "tertile": "high",
-        "n": 365,
-        "share_pct": 28.6,
-        "observed_survival_12m": 0.391,
-        "reference_survival_12m": 0.4,
-        "observed_survival_24m": 0.163,
-        "reference_survival_24m": 0.159
-      },
-      {
-        "oncotree_code": "PRAD",
-        "tertile": "low",
-        "n": 426,
-        "share_pct": 31.9,
-        "observed_survival_12m": 0.987,
-        "reference_survival_12m": 0.965,
-        "observed_survival_24m": 0.945,
-        "reference_survival_24m": 0.952
-      },
-      {
-        "oncotree_code": "PRAD",
-        "tertile": "intermediate",
-        "n": 555,
-        "share_pct": 41.6,
-        "observed_survival_12m": 0.942,
-        "reference_survival_12m": 0.916,
-        "observed_survival_24m": 0.881,
-        "reference_survival_24m": 0.827
-      },
-      {
-        "oncotree_code": "PRAD",
-        "tertile": "high",
-        "n": 353,
-        "share_pct": 26.5,
-        "observed_survival_12m": 0.81,
-        "reference_survival_12m": 0.755,
-        "observed_survival_24m": 0.618,
-        "reference_survival_24m": 0.556
-      },
-      {
-        "oncotree_code": "READ",
-        "tertile": "low",
-        "n": 284,
-        "share_pct": 45.5,
-        "observed_survival_12m": 0.97,
+        "n": 776,
+        "share_pct": 35.0,
+        "observed_survival_12m": 0.931,
         "reference_survival_12m": 0.912,
-        "observed_survival_24m": 0.904,
-        "reference_survival_24m": 0.799
+        "observed_survival_24m": 0.887,
+        "reference_survival_24m": 0.828
+      },
+      {
+        "oncotree_code": "LUAD",
+        "tertile": "intermediate",
+        "n": 754,
+        "share_pct": 34.0,
+        "observed_survival_12m": 0.796,
+        "reference_survival_12m": 0.8,
+        "observed_survival_24m": 0.659,
+        "reference_survival_24m": 0.642
+      },
+      {
+        "oncotree_code": "LUAD",
+        "tertile": "high",
+        "n": 685,
+        "share_pct": 30.9,
+        "observed_survival_12m": 0.626,
+        "reference_survival_12m": 0.593,
+        "observed_survival_24m": 0.467,
+        "reference_survival_24m": 0.407
+      },
+      {
+        "oncotree_code": "LUSC",
+        "tertile": "low",
+        "n": 86,
+        "share_pct": 24.7,
+        "observed_survival_12m": 0.765,
+        "reference_survival_12m": 0.748,
+        "observed_survival_24m": 0.606,
+        "reference_survival_24m": 0.561
+      },
+      {
+        "oncotree_code": "LUSC",
+        "tertile": "intermediate",
+        "n": 122,
+        "share_pct": 35.1,
+        "observed_survival_12m": 0.71,
+        "reference_survival_12m": 0.641,
+        "observed_survival_24m": 0.545,
+        "reference_survival_24m": 0.471
+      },
+      {
+        "oncotree_code": "LUSC",
+        "tertile": "high",
+        "n": 140,
+        "share_pct": 40.2,
+        "observed_survival_12m": 0.62,
+        "reference_survival_12m": 0.538,
+        "observed_survival_24m": 0.432,
+        "reference_survival_24m": 0.337
+      },
+      {
+        "oncotree_code": "PAAD",
+        "tertile": "low",
+        "n": 448,
+        "share_pct": 35.1,
+        "observed_survival_12m": 0.731,
+        "reference_survival_12m": 0.717,
+        "observed_survival_24m": 0.544,
+        "reference_survival_24m": 0.497
+      },
+      {
+        "oncotree_code": "PAAD",
+        "tertile": "intermediate",
+        "n": 483,
+        "share_pct": 37.9,
+        "observed_survival_12m": 0.632,
+        "reference_survival_12m": 0.619,
+        "observed_survival_24m": 0.315,
+        "reference_survival_24m": 0.345
+      },
+      {
+        "oncotree_code": "PAAD",
+        "tertile": "high",
+        "n": 345,
+        "share_pct": 27.0,
+        "observed_survival_12m": 0.386,
+        "reference_survival_12m": 0.4,
+        "observed_survival_24m": 0.145,
+        "reference_survival_24m": 0.157
+      },
+      {
+        "oncotree_code": "PRAD",
+        "tertile": "low",
+        "n": 463,
+        "share_pct": 34.7,
+        "observed_survival_12m": 0.984,
+        "reference_survival_12m": 0.961,
+        "observed_survival_24m": 0.947,
+        "reference_survival_24m": 0.941
+      },
+      {
+        "oncotree_code": "PRAD",
+        "tertile": "intermediate",
+        "n": 515,
+        "share_pct": 38.6,
+        "observed_survival_12m": 0.95,
+        "reference_survival_12m": 0.918,
+        "observed_survival_24m": 0.879,
+        "reference_survival_24m": 0.837
+      },
+      {
+        "oncotree_code": "PRAD",
+        "tertile": "high",
+        "n": 356,
+        "share_pct": 26.7,
+        "observed_survival_12m": 0.8,
+        "reference_survival_12m": 0.757,
+        "observed_survival_24m": 0.613,
+        "reference_survival_24m": 0.555
+      },
+      {
+        "oncotree_code": "READ",
+        "tertile": "low",
+        "n": 246,
+        "share_pct": 39.4,
+        "observed_survival_12m": 0.961,
+        "reference_survival_12m": 0.918,
+        "observed_survival_24m": 0.892,
+        "reference_survival_24m": 0.802
       },
       {
         "oncotree_code": "READ",
         "tertile": "intermediate",
-        "n": 233,
-        "share_pct": 37.3,
-        "observed_survival_12m": 0.914,
-        "reference_survival_12m": 0.866,
-        "observed_survival_24m": 0.804,
-        "reference_survival_24m": 0.717
+        "n": 251,
+        "share_pct": 40.2,
+        "observed_survival_12m": 0.931,
+        "reference_survival_12m": 0.846,
+        "observed_survival_24m": 0.821,
+        "reference_survival_24m": 0.693
       },
       {
         "oncotree_code": "READ",
         "tertile": "high",
-        "n": 107,
-        "share_pct": 17.1,
-        "observed_survival_12m": 0.8,
-        "reference_survival_12m": 0.781,
-        "observed_survival_24m": 0.655,
-        "reference_survival_24m": 0.586
+        "n": 127,
+        "share_pct": 20.4,
+        "observed_survival_12m": 0.816,
+        "reference_survival_12m": 0.794,
+        "observed_survival_24m": 0.691,
+        "reference_survival_24m": 0.598
       }
     ]
   },
@@ -443,16 +443,16 @@
     "msk_met_other": {
       "n": 2690,
       "events": 1462,
-      "c_index": 0.6969,
+      "c_index": 0.6956,
       "time_dependent_auc": {
         "per_horizon": {
-          "12_months": 0.7352,
-          "24_months": 0.7492,
-          "60_months": 0.75
+          "12_months": 0.7329,
+          "24_months": 0.748,
+          "60_months": 0.7549
         },
-        "mean": 0.7442
+        "mean": 0.7448
       },
-      "integrated_brier_score": 0.1802,
+      "integrated_brier_score": 0.1795,
       "grid_months": [
         1.3,
         76.8
@@ -463,59 +463,59 @@
           "oncotree_code": "LUAD",
           "n": 773,
           "events": 447,
-          "c_index": 0.6531
+          "c_index": 0.6516
         },
         {
           "oncotree_code": "COAD",
           "n": 406,
           "events": 224,
-          "c_index": 0.619
+          "c_index": 0.6099
         },
         {
           "oncotree_code": "IDC",
           "n": 389,
           "events": 158,
-          "c_index": 0.744
+          "c_index": 0.736
         },
         {
           "oncotree_code": "PRAD",
           "n": 375,
           "events": 147,
-          "c_index": 0.7021
+          "c_index": 0.7029
         },
         {
           "oncotree_code": "PAAD",
           "n": 295,
           "events": 254,
-          "c_index": 0.6031
+          "c_index": 0.6049
         },
         {
           "oncotree_code": "READ",
           "n": 143,
           "events": 74,
-          "c_index": 0.5902
+          "c_index": 0.5716
         },
         {
           "oncotree_code": "LUSC",
           "n": 100,
           "events": 66,
-          "c_index": 0.6651
+          "c_index": 0.667
         }
       ]
     },
     "msk_met_training_split": {
       "n": 10325,
       "events": 5663,
-      "c_index": 0.7107,
+      "c_index": 0.7071,
       "time_dependent_auc": {
         "per_horizon": {
-          "12_months": 0.7546,
-          "24_months": 0.7633,
-          "60_months": 0.7716
+          "12_months": 0.7492,
+          "24_months": 0.7592,
+          "60_months": 0.7737
         },
-        "mean": 0.7632
+        "mean": 0.7609
       },
-      "integrated_brier_score": 0.1743,
+      "integrated_brier_score": 0.1745,
       "grid_months": [
         1.8,
         76.8
@@ -526,55 +526,55 @@
           "oncotree_code": "LUAD",
           "n": 2935,
           "events": 1698,
-          "c_index": 0.6809
+          "c_index": 0.6782
         },
         {
           "oncotree_code": "COAD",
           "n": 1588,
           "events": 854,
-          "c_index": 0.6013
+          "c_index": 0.5974
         },
         {
           "oncotree_code": "IDC",
           "n": 1480,
           "events": 626,
-          "c_index": 0.7781
+          "c_index": 0.7628
         },
         {
           "oncotree_code": "PRAD",
           "n": 1461,
           "events": 611,
-          "c_index": 0.7335
+          "c_index": 0.7334
         },
         {
           "oncotree_code": "PAAD",
           "n": 1117,
           "events": 954,
-          "c_index": 0.63
+          "c_index": 0.6348
         },
         {
           "oncotree_code": "READ",
           "n": 552,
           "events": 266,
-          "c_index": 0.6286
+          "c_index": 0.6061
         },
         {
           "oncotree_code": "LUSC",
           "n": 374,
           "events": 257,
-          "c_index": 0.6112
+          "c_index": 0.614
         },
         {
           "oncotree_code": "COADREAD",
           "n": 303,
           "events": 138,
-          "c_index": 0.6649
+          "c_index": 0.6587
         },
         {
           "oncotree_code": "ILC",
           "n": 242,
           "events": 113,
-          "c_index": 0.731
+          "c_index": 0.7152
         },
         {
           "oncotree_code": "PANET",
@@ -586,21 +586,21 @@
     }
   },
   "msk_met_reference": {
-    "c_index_test": 0.7081544535068457,
-    "c_index_out_of_fold": 0.7007097850239399,
+    "c_index_test": 0.7053849257748859,
+    "c_index_out_of_fold": 0.6953036946961993,
     "test_split": {
       "n": 4913,
       "events": 2018,
-      "c_index": 0.7082,
+      "c_index": 0.7054,
       "time_dependent_auc": {
         "per_horizon": {
-          "12_months": 0.737,
-          "24_months": 0.7481,
-          "60_months": 0.7057
+          "12_months": 0.7336,
+          "24_months": 0.7469,
+          "60_months": 0.7341
         },
-        "mean": 0.7284
+        "mean": 0.7373
       },
-      "integrated_brier_score": 0.188,
+      "integrated_brier_score": 0.1833,
       "grid_months": [
         1.4,
         76.6
@@ -611,67 +611,67 @@
           "oncotree_code": "LUAD",
           "n": 789,
           "events": 339,
-          "c_index": 0.6844
+          "c_index": 0.6815
         },
         {
           "oncotree_code": "COAD",
           "n": 445,
           "events": 165,
-          "c_index": 0.6275
+          "c_index": 0.6217
         },
         {
           "oncotree_code": "IDC",
           "n": 433,
           "events": 157,
-          "c_index": 0.7407
+          "c_index": 0.7282
         },
         {
           "oncotree_code": "PRAD",
           "n": 409,
           "events": 114,
-          "c_index": 0.7664
+          "c_index": 0.7653
         },
         {
           "oncotree_code": "PAAD",
           "n": 330,
           "events": 223,
-          "c_index": 0.6116
+          "c_index": 0.6111
         },
         {
           "oncotree_code": "HGSOC",
           "n": 190,
           "events": 72,
-          "c_index": 0.5585
+          "c_index": 0.5531
         },
         {
           "oncotree_code": "BLCA",
           "n": 181,
           "events": 58,
-          "c_index": 0.6121
+          "c_index": 0.6071
         },
         {
           "oncotree_code": "UEC",
           "n": 162,
           "events": 25,
-          "c_index": 0.6852
+          "c_index": 0.6863
         },
         {
           "oncotree_code": "READ",
           "n": 151,
           "events": 49,
-          "c_index": 0.6469
+          "c_index": 0.6277
         },
         {
           "oncotree_code": "SKCM",
           "n": 133,
           "events": 41,
-          "c_index": 0.6357
+          "c_index": 0.6393
         },
         {
           "oncotree_code": "LUSC",
           "n": 104,
           "events": 57,
-          "c_index": 0.6958
+          "c_index": 0.7028
         }
       ]
     }

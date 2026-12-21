@@ -39,7 +39,14 @@ from masking import Masking
 
 # 1.1.0: gene symbols as the portal serves them, training with randomly hidden
 # inputs (masking.py), and the saved model cut at its best round.
-MODEL_VERSION = "1.1.0"
+# 1.2.0: sequencing-period columns (features.py), with every reported score,
+# the reference cohort included, computed as served: in the current period;
+# and the small panel hidden at its own, higher rate (masking.py).
+MODEL_VERSION = "1.2.0"
+
+# IMPACT468 is the current panel in MSK-MET. The two before it mark earlier
+# periods, in which patients fared much worse (report.md).
+PERIOD_PANELS = ["IMPACT341", "IMPACT410"]
 
 # The first three are the only panels present in MSK-MET, so they are the only
 # ones that shape training. The last two are carried in the schema purely for
@@ -136,7 +143,10 @@ def prepare(
     gene_panels, train_rows, test_rows, labels = split_rows(study_dir, seed, test_size)
 
     schema = feat.build_schema(
-        train_rows, gene_panels, include_mets_probe=include_mets_probe
+        train_rows,
+        gene_panels,
+        include_mets_probe=include_mets_probe,
+        period_panels=PERIOD_PANELS,
     )
     print(
         f"schema {schema.version}: {len(schema.columns):,} columns "
@@ -230,6 +240,7 @@ def out_of_fold(
     seed: int,
     folds: int = 5,
     masking: Masking | None = None,
+    views: dict[str, pd.DataFrame] | None = None,
 ):
     """Out-of-fold risk scores for every training patient.
 
@@ -237,8 +248,13 @@ def out_of_fold(
     built from. Using in-sample scores here is the subtle error that makes a
     model look better to a clinician than it is. Folds are made on the recorded
     rows, before any masking, and held-out patients are scored as recorded.
+
+    `views` maps names to matrices aligned with x, for example the rows as
+    served. Each is scored on the held-out rows by the same fold models, and a
+    dict of name -> scores is returned instead of one array.
     """
-    scores = np.full(len(x), np.nan)
+    named = views if views is not None else {"recorded": x}
+    scores = {name: np.full(len(x), np.nan) for name in named}
     splitter = StratifiedKFold(n_splits=folds, shuffle=True, random_state=seed)
     strata = y["event"].astype(str).to_numpy()
 
@@ -246,12 +262,13 @@ def out_of_fold(
         booster, rounds = fit(
             x.iloc[train_idx], y.iloc[train_idx], params, seed + index, masking=masking
         )
-        scores[hold_idx] = risk(booster, x.iloc[hold_idx], rounds)
+        for name, view in named.items():
+            scores[name][hold_idx] = risk(booster, view.iloc[hold_idx], rounds)
         print(f"  fold {index}/{folds}: {rounds} rounds")
 
-    if np.isnan(scores).any():
+    if any(np.isnan(values).any() for values in scores.values()):
         raise AssertionError("out-of-fold scores incomplete")
-    return scores
+    return scores if views is not None else scores["recorded"]
 
 
 def breslow_baseline(months: np.ndarray, event: np.ndarray, scores: np.ndarray) -> pd.DataFrame:
@@ -297,6 +314,12 @@ def main() -> int:
         type=float,
         help="chance of hiding each input group in a patient's masked copy; 0 turns masking off",
     )
+    parser.add_argument(
+        "--small-panel-rate",
+        default=masking_module.SMALL_PANEL_RATE,
+        type=float,
+        help="own rate for cutting genes to the small panel",
+    )
     args = parser.parse_args()
 
     schema, x_train, y_train, x_test, y_test = prepare(
@@ -320,12 +343,16 @@ def main() -> int:
         return 0
 
     masking = (
-        masking_module.for_schema(schema, args.mask_rate) if args.mask_rate > 0 else None
+        masking_module.for_schema(schema, args.mask_rate, args.small_panel_rate)
+        if args.mask_rate > 0
+        else None
     )
-    print(
-        "\nfitting (default hyperparameters, early stopping"
-        + (f", masked copy per patient at rate {args.mask_rate})" if masking else ")")
-    )
+    detail = ""
+    if masking:
+        detail = f", masked copy per patient at rate {args.mask_rate}"
+        if args.small_panel_rate is not None:
+            detail += f", small panel {args.small_panel_rate}"
+    print(f"\nfitting (default hyperparameters, early stopping{detail})")
     booster, rounds = fit(x_train, y_train, DEFAULT_PARAMS, args.seed, masking=masking)
     if booster.num_boosted_rounds() != rounds:
         raise AssertionError(
@@ -333,9 +360,18 @@ def main() -> int:
         )
     print(f"  {rounds} boosting rounds")
 
-    train_c = c_index(y_train, risk(booster, x_train, rounds))
-    test_c = c_index(y_test, risk(booster, x_test, rounds))
-    print(f"\nC-index  train {train_c:.4f}   test {test_c:.4f}")
+    # Reported scores are as served: every patient in the current period. The
+    # recorded-period figure is kept for comparison with models before 1.2.0,
+    # which saw the period through the pattern of untested genes.
+    x_test_served = feat.as_served_matrix(x_test, schema)
+    x_train_served = feat.as_served_matrix(x_train, schema)
+    train_c = c_index(y_train, risk(booster, x_train_served, rounds))
+    test_c = c_index(y_test, risk(booster, x_test_served, rounds))
+    test_c_recorded = c_index(y_test, risk(booster, x_test, rounds))
+    print(
+        f"\nC-index  train {train_c:.4f}   test {test_c:.4f}   "
+        f"(test with recorded period {test_c_recorded:.4f})"
+    )
 
     if test_c > 0.85:
         print(
@@ -345,8 +381,20 @@ def main() -> int:
         )
 
     print("\nout-of-fold scores for the reference cohort")
-    oof = out_of_fold(x_train, y_train, DEFAULT_PARAMS, args.seed, masking=masking)
-    print(f"  out-of-fold C-index {c_index(y_train, oof):.4f}")
+    oof_views = out_of_fold(
+        x_train,
+        y_train,
+        DEFAULT_PARAMS,
+        args.seed,
+        masking=masking,
+        views={"served": x_train_served, "recorded": x_train},
+    )
+    # The reference cohort is scored as served, like the patients compared to it.
+    oof = oof_views["served"]
+    oof_c, oof_c_recorded = c_index(y_train, oof), c_index(y_train, oof_views["recorded"])
+    print(
+        f"  out-of-fold C-index {oof_c:.4f}   (with recorded period {oof_c_recorded:.4f})"
+    )
 
     args.out.mkdir(parents=True, exist_ok=True)
     booster.save_model(args.out / "model.json")
@@ -383,7 +431,14 @@ def main() -> int:
                 "n_features": len(schema.columns),
                 "c_index_train": train_c,
                 "c_index_test": test_c,
-                "c_index_out_of_fold": c_index(y_train, oof),
+                "c_index_out_of_fold": oof_c,
+                "c_index_test_recorded_period": test_c_recorded,
+                "c_index_out_of_fold_recorded_period": oof_c_recorded,
+                "sequencing_period": {
+                    "panels": schema.period_panels,
+                    "served_as": "current period (IMPACT468 or later)",
+                    "note": "scores above are as served unless named recorded_period",
+                },
                 "os_anchor": "date of sequencing",
                 "gene_symbols": "resolved to cBioPortal's current symbols, see genes.py",
                 "training_masking": masking.describe() if masking else None,

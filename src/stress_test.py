@@ -143,6 +143,8 @@ def main() -> int:
     started = time.time()
     model = RiskModel(args.artifacts)
     _, _, test_rows, labels = split_rows(args.study_dir, args.seed, args.test_size)
+    # Scored as served: the portal never sends a sequencing period.
+    test_rows = [feat.as_served(row) for row in test_rows]
     labels = labels.loc[[row.patient_id for row in test_rows]]
     months, event = labels["os_months"].to_numpy(), labels["event"].to_numpy()
     print(f"test split: {len(test_rows):,} patients, {int(event.sum()):,} deaths")
